@@ -1,0 +1,1105 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monitoring Lalin Jatim</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/prop-types/prop-types.min.js"></script>
+    <script src="https://unpkg.com/recharts@2.1.9/umd/Recharts.js"></script>
+
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+        .bg-resistance { background-color: #1c3b6e; }
+        .text-resistance { color: #1c3b6e; }
+        .border-resistance { border-color: #1c3b6e; }
+        .hover-bg-resistance:hover { background-color: #152d54; }
+        #osm-map { height: 100%; width: 100%; min-height: 400px; border-radius: 0.5rem; z-index: 1;}
+        ::-webkit-scrollbar { height: 8px; width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        /* Animasi Loading */
+        .loader { border: 4px solid #f3f3f3; border-top: 4px solid #1c3b6e; border-radius: 50%; width: 24px; height: 24px; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        // --- 1. SETUP ICON ---
+        const IconDashboard = () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>;
+        const IconFolder = () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg>;
+        const IconBuilding = () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="2" width="16" height="20" rx="2" ry="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01"/><path d="M16 6h.01"/><path d="M12 6h.01"/><path d="M12 10h.01"/><path d="M12 14h.01"/><path d="M16 10h.01"/><path d="M16 14h.01"/><path d="M8 10h.01"/><path d="M8 14h.01"/></svg>;
+        const IconFilter = () => <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>;
+        const IconSearch = () => <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>;
+        const IconMap = () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>;
+        const IconExcel = () => <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h2"/><path d="M8 17h2"/><path d="M14 13h2"/><path d="M14 17h2"/></svg>;
+        const IconPlus = () => <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>;
+        const IconEdit = () => <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>;
+        const IconTrash = () => <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>;
+        const IconX = () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>;
+        const IconSave = () => <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>;
+        const IconSettings = () => <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>;
+        const IconUpload = () => <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>;
+        const IconExternalLink = () => <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>;
+
+        const { useState, useEffect, useMemo } = React;
+        const { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip: RechartsTooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell } = Recharts;
+
+        // =========================================================================================
+        // MASUKKAN URL GOOGLE APPS SCRIPT ANDA DI SINI
+        const URL_APPS_SCRIPT = "https://script.google.com/macros/s/AKfycbx6HktX3Ar6QGOr7psxSTiq9IKG2oz-3S_6A4DZrk0_VLBIEZMdiRB7Guk2pvIvAn8x3A/exec"; 
+        // =========================================================================================
+
+        const petugasLalinList = ['Santika', 'Hendy', 'Fahriatiq', 'Rahmad', 'Wahyu', 'Dyni', 'Eko'];
+        const kategoriPengadaanList = ['Barang', 'Pekerjaan Konstruksi', 'Jasa Konsultansi', 'Jasa Lainnya'];
+        const metodePemilihanList = ['Pengadaan Langsung', 'E Katalog', 'Tender', 'Swakelola'];
+        const kewenanganList = ['PPK', 'Bendahara', 'PPTK', 'Semuanya'];
+        
+        const optKBLI = ["43216 - KBLI 2020", "71102 - KBLI 2020", "42101 - KBLI 2020", "63121 - KBLI 2020", "62109 - KBLI 2020", "43216 - KBLI 2025", "43909 - KBLI 2025", "46599 - KBLI 2025", "71109 - KBLI 2025"];
+        const optTDBUPPJ = ["TD-BUPPJ bidang Rambu Lalu Lintas – rambu lalu lintas konvensional", "TD-BUPPJ bidang Rambu Lalu Lintas – rambu lalu lintas elektronik", "TD-BUPPJ bidang Marka Jalan – marka jalan termoplastik", "TD-BUPPJ bidang Marka Jalan – marka jalan cold plastic", "TD-BUPPJ bidang Marka Jalan – marka jalan pre-fabricated", "TD-BUPPJ bidang Marka Jalan – marka jalan cat", "TD-BUPPJ bidang Marka Jalan – marka jalan berupa peralatan paku jalan", "TD-BUPPJ bidang Marka Jalan – marka jalan berupa peralatan alat pengarah lalu lintas", "TD-BUPPJ bidang Marka Jalan – marka jalan berupa peralatan pembagi lajur atau jalur", "TD-BUPPJ bidang Alat Pemberi Isyarat Lalu Lintas – alat pemberi isyarat lalu lintas otonom", "TD-BUPPJ bidang Alat Pemberi Isyarat Lalu Lintas – alat pemberi isyarat lalu lintas terkoordinasi (Area Traffic Control System)", "TD-BUPPJ bidang Alat Penerangan Jalan", "TD-BUPPJ bidang Alat Pengendali dan Pengaman Pengguna Jalan – alat pembatas kecepatan", "TD-BUPPJ bidang Alat Pengendali dan Pengaman Pengguna Jalan – alat pembatas tinggi", "TD-BUPPJ bidang Alat Pengendali dan Pengaman Pengguna Jalan – pagar pengaman", "TD-BUPPJ bidang Alat Pengendali dan Pengaman Pengguna Jalan – cermin tikungan", "TD-BUPPJ bidang Alat Pengendali dan Pengaman Pengguna Jalan – patok lalu lintas (delineator)", "TD-BUPPJ bidang Alat Pengawasan dan Pengaman Jalan berupa alat penimbangan kendaraan bermotor"];
+        const optSBU = ["IN011 - Instalasi Sinyal dan Rambu - Rambu Jalan Raya", "BS001 - Konstruksi Bangunan Sipil Jalan", "RK003 - Jasa Rekayasa Pekerjaan Teknik Sipil Transportasi"];
+
+        const MapComponent = ({ data }) => {
+          useEffect(() => {
+            if (document.getElementById('osm-map') && window.L && !window.mapInstance) {
+              const map = window.L.map('osm-map').setView([-7.250445, 112.768845], 8);
+              window.mapInstance = map;
+              window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
+              window.markers = [];
+            }
+
+            if (window.mapInstance && window.L && window.markers) {
+              window.markers.forEach(m => window.mapInstance.removeLayer(m));
+              window.markers = [];
+              
+              const customIcon = window.L.icon({
+                iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
+                iconSize: [25, 41], iconAnchor: [12, 41], popupAnchor: [1, -34], 
+                shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
+              });
+
+              data.forEach(item => {
+                 if (item.lat && item.lng) {
+                   const marker = window.L.marker([item.lat, item.lng], {icon: customIcon}).addTo(window.mapInstance);
+                   marker.bindPopup(`
+                    <div style="font-family: 'Plus Jakarta Sans', sans-serif;">
+                      <strong style="color: #1c3b6e;">${item.namaBelanja}</strong><br/>
+                      Lokasi: ${item.lokasiPekerjaan}<br/>
+                      Penyedia: ${item.penyedia || '-'}<br/>
+                      Status: <b>${item.statusKontrak}</b>
+                    </div>
+                  `);
+                   window.markers.push(marker);
+                 }
+              });
+            }
+            return () => {
+              if (window.mapInstance) { window.mapInstance.remove(); window.mapInstance = null; }
+            };
+          }, [data]);
+          return <div id="osm-map"></div>;
+        };
+
+        function AplikasiLalin() {
+          const [activeTab, setActiveTab] = useState('dashboard');
+          const [paketData, setPaketData] = useState([]);
+          const [penyediaData, setPenyediaData] = useState([]);
+          const [filters, setFilters] = useState({});
+          const [showAdvancedFilter, setShowAdvancedFilter] = useState(false); 
+          const [loadingData, setLoadingData] = useState(true);
+          const [isSaving, setIsSaving] = useState(false); 
+
+          const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+          const [currentEdit, setCurrentEdit] = useState(null);
+
+          const [isPenyediaModalOpen, setIsPenyediaModalOpen] = useState(false);
+          const [currentPenyedia, setCurrentPenyedia] = useState(null);
+          const [fileUpload, setFileUpload] = useState(null);
+
+          // State Modal Hapus Paket
+          const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+          const [itemToDelete, setItemToDelete] = useState(null);
+
+          // State Modal Hapus Penyedia
+          const [isDeletePenyediaModalOpen, setIsDeletePenyediaModalOpen] = useState(false);
+          const [penyediaToDelete, setPenyediaToDelete] = useState(null);
+
+          const [searchPaket, setSearchPaket] = useState('');
+          const [sortConfig, setSortConfig] = useState({ key: null, direction: 'ascending' });
+          const [colFilters, setColFilters] = useState({});
+
+          // --- FETCH DATA DARI GOOGLE APPS SCRIPT ---
+          const fetchDatabase = async () => {
+              setLoadingData(true);
+              try {
+                if (URL_APPS_SCRIPT === "ISI_DENGAN_URL_WEB_APP_ANDA_DISINI" || URL_APPS_SCRIPT === "") {
+                    console.log("Menggunakan data kosong. Harap masukkan URL Apps Script.");
+                    setPaketData([]); setPenyediaData([]); setLoadingData(false);
+                    return;
+                }
+
+                const res = await fetch(URL_APPS_SCRIPT);
+                const json = await res.json();
+
+                if (json.status === 'success') {
+                    // Proses kalkulasi otomatis status dan lama kontrak
+                    const processedPaket = (json.paket || []).map(item => {
+                        let lamaKontrak = "-";
+                        if (item.tglMulaiKontrak && item.tglAkhirKontrak) {
+                            const start = new Date(item.tglMulaiKontrak);
+                            const end = new Date(item.tglAkhirKontrak);
+                            lamaKontrak = Math.ceil((end - start) / (1000 * 60 * 60 * 24)) + " Hari";
+                        }
+
+                        let status = "Belum Mulai";
+                        if (item.kodeRUP) status = "Finalisasi RUP";
+                        if (item.noSPK && item.tglSPK) status = "Sudah SPK";
+                        if (item.noSPMK && item.tglSPMK) status = "Sudah SPMK";
+                        if (item.noBAST && item.tglBAST) status = "Sudah BAST";
+                        if (item.noSPP && item.tglSPP) status = "Sudah SPP";
+                        if (item.noBAPP && item.tglBAPP) status = "Sudah BAPP / Selesai";
+
+                        return { ...item, lamaKontrak, statusKontrak: status };
+                    });
+
+                    setPaketData(processedPaket);
+                    setPenyediaData(json.penyedia || []);
+                } else {
+                    alert("Error mengambil data: " + json.message);
+                }
+              } catch(e) {
+                console.error("Gagal menarik data", e);
+                alert("Gagal koneksi ke server. Pastikan URL Apps Script benar dan di-deploy ke 'Semua Orang'");
+              }
+              setLoadingData(false);
+          };
+
+          useEffect(() => { fetchDatabase(); }, []);
+
+          // --- LOGIKA FILTER & SORTING ---
+          const requestSort = (key) => {
+            let direction = 'ascending';
+            if (sortConfig.key === key && sortConfig.direction === 'ascending') direction = 'descending';
+            setSortConfig({ key, direction });
+          };
+
+          const handleColFilterChange = (key, value) => { setColFilters(prev => ({ ...prev, [key]: value })); };
+
+          const processedPaketData = useMemo(() => {
+            let sortableItems = [...paketData];
+            if (searchPaket) {
+                const lowercasedFilter = searchPaket.toLowerCase();
+                sortableItems = sortableItems.filter(item => Object.keys(item).some(key => String(item[key]).toLowerCase().includes(lowercasedFilter)));
+            }
+            Object.keys(colFilters).forEach(key => {
+                if (colFilters[key]) sortableItems = sortableItems.filter(item => String(item[key]||'').toLowerCase().includes(colFilters[key].toLowerCase()));
+            });
+            if (sortConfig.key) {
+                sortableItems.sort((a, b) => {
+                    let aVal = a[sortConfig.key]; let bVal = b[sortConfig.key];
+                    if (sortConfig.key === 'totalAnggaran' || sortConfig.key === 'nilaiKontrak') { aVal = getCleanNumber(aVal); bVal = getCleanNumber(bVal); } 
+                    else { aVal = String(aVal || '').toLowerCase(); bVal = String(bVal || '').toLowerCase(); }
+                    if (aVal < bVal) return sortConfig.direction === 'ascending' ? -1 : 1;
+                    if (aVal > bVal) return sortConfig.direction === 'ascending' ? 1 : -1;
+                    return 0;
+                });
+            }
+            return sortableItems;
+          }, [paketData, searchPaket, sortConfig, colFilters]);
+
+          const filteredPaket = useMemo(() => {
+            return paketData.filter(item => {
+              let isValid = true;
+              Object.keys(filters).forEach(key => {
+                if (filters[key] && filters[key] !== '' && filters[key] !== 'Semua') {
+                  if (key === 'namaBelanja') { if (!item.namaBelanja.toLowerCase().includes(filters[key].toLowerCase())) isValid = false; } 
+                  else if (key === 'tglAwal') { if (!item.tglAkhirKontrak || item.tglAkhirKontrak < filters[key]) isValid = false; } 
+                  else if (key === 'tglAkhir') { if (!item.tglAkhirKontrak || item.tglAkhirKontrak > filters[key]) isValid = false; } 
+                  else { if (item[key] !== filters[key]) isValid = false; }
+                }
+              });
+              return isValid;
+            });
+          }, [paketData, filters]);
+
+          const handleFilterChange = (key, value) => { setFilters(prev => ({ ...prev, [key]: value })); };
+          
+          const formatRibuanInput = (val) => {
+              if (val === null || val === undefined || val === '') return '';
+              const numberString = val.toString().replace(/[^,\d]/g, '');
+              const split = numberString.split(','); const sisa = split[0].length % 3;
+              let hasil = split[0].substr(0, sisa); const ribuan = split[0].substr(sisa).match(/\d{3}/gi);
+              if (ribuan) { const separator = sisa ? '.' : ''; hasil += separator + ribuan.join('.'); }
+              return split[1] !== undefined ? hasil + ',' + split[1] : hasil;
+          };
+
+          const parseRibuanInput = (val) => { if (!val) return ''; return val.toString().replace(/\./g, '').replace(',', '.'); };
+
+          const formatTanggalIndo = (dateStr) => {
+              if (!dateStr) return '-';
+              const d = new Date(dateStr);
+              if (isNaN(d.getTime())) return dateStr;
+              const day = String(d.getDate()).padStart(2, '0');
+              const month = String(d.getMonth() + 1).padStart(2, '0');
+              const year = d.getFullYear();
+              return `${day}/${month}/${year}`;
+          };
+
+          const getCleanNumber = (val) => {
+              if (!val) return 0;
+              // Menghapus semua karakter selain angka (termasuk titik dan Rp), tapi membiarkan koma untuk desimal
+              const cleanStr = val.toString().replace(/[^0-9,-]/g, '').replace(',', '.');
+              const num = Number(cleanStr);
+              return isNaN(num) ? 0 : num;
+          };
+
+          const getDynamicOptions = (key) => {
+              return [...new Set(paketData.map(item => item[key]).filter(v => v !== "" && v !== undefined && v !== null))];
+          };
+
+          const summary = useMemo(() => {
+            return filteredPaket.reduce((acc, curr) => {
+              acc.jumlahPaket++;
+              const pagu = getCleanNumber(curr.totalAnggaran);
+              const kontrak = getCleanNumber(curr.nilaiKontrak);
+
+              acc.totalPagu += pagu;
+              acc.totalKontrak += kontrak;
+              acc.totalRealisasi += (curr.statusKontrak === "Sudah BAPP / Selesai" ? kontrak : 0);
+              
+              if (curr.statusKontrak === "Sudah BAPP / Selesai") acc.paketSelesai++;
+              else if (curr.statusKontrak !== "Belum Mulai") acc.paketBerjalan++;
+              else acc.paketBelumKontrak++;
+              return acc;
+            }, { jumlahPaket: 0, totalPagu: 0, totalKontrak: 0, totalRealisasi: 0, paketSelesai: 0, paketBerjalan: 0, paketBelumKontrak: 0 });
+          }, [filteredPaket]);
+
+          // Kalkulasi Data Grafik Sub Kegiatan
+          const chartDataSubKegiatan = useMemo(() => {
+            const grouped = {};
+            filteredPaket.forEach(item => {
+              const key = item.subKegiatan || 'Tanpa Sub Kegiatan';
+              if (!grouped[key]) {
+                grouped[key] = { name: key, pagu: 0, realisasi: 0 };
+              }
+              grouped[key].pagu += getCleanNumber(item.totalAnggaran);
+              grouped[key].realisasi += (item.statusKontrak === "Sudah BAPP / Selesai" ? getCleanNumber(item.nilaiKontrak) : 0);
+            });
+            // Mengambil 6 data teratas untuk grafik
+            return Object.values(grouped).slice(0, 6); 
+          }, [filteredPaket]);
+
+          const exportToExcel = (data, filename) => {
+            if (data.length === 0) return;
+            const headers = Object.keys(data[0]).join(',');
+            const csvRow = data.map(row => Object.values(row).map(val => `"${val}"`).join(','));
+            const csvStr = [headers, ...csvRow].join('\n');
+            const blob = new Blob([csvStr], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a"); link.setAttribute("href", url); link.setAttribute("download", `${filename}.csv`);
+            document.body.appendChild(link); link.click(); document.body.removeChild(link);
+          };
+
+          // --- HANDLER MODAL PAKET ---
+          const openEditModal = (paket = null) => {
+            if (paket) {
+                const sanitizeData = {};
+                Object.keys(paket).forEach(k => { sanitizeData[k] = paket[k] === null || paket[k] === undefined ? "" : paket[k]; });
+                setCurrentEdit(sanitizeData);
+            } else {
+                setCurrentEdit({ id: '' }); // Data baru
+            }
+            setIsEditModalOpen(true);
+          };
+
+          const closeEditModal = () => { setIsEditModalOpen(false); setCurrentEdit(null); };
+
+          const confirmDeletePaket = (paket) => {
+              setItemToDelete(paket);
+              setIsDeleteModalOpen(true);
+          };
+
+          const executeDeletePaket = async () => {
+              if (!itemToDelete) return;
+              setIsSaving(true);
+              try {
+                  const payload = { action: 'deletePaket', id: itemToDelete.id };
+                  const res = await fetch(URL_APPS_SCRIPT, {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'text/plain' },
+                      body: JSON.stringify(payload)
+                  });
+                  const response = await res.json();
+                  if (response.status === 'success') {
+                      await fetchDatabase();
+                      setIsDeleteModalOpen(false);
+                      setItemToDelete(null);
+                  } else {
+                      alert("Gagal menghapus: " + response.message);
+                  }
+              } catch(e) {
+                  console.error(e);
+                  alert("Terjadi kesalahan jaringan saat menghapus data.");
+              }
+              setIsSaving(false);
+          };
+
+          // --- HANDLER HAPUS PENYEDIA ---
+          const confirmDeletePenyedia = (penyedia) => {
+              setPenyediaToDelete(penyedia);
+              setIsDeletePenyediaModalOpen(true);
+          };
+
+          const executeDeletePenyedia = async () => {
+              if (!penyediaToDelete) return;
+              setIsSaving(true);
+              try {
+                  const payload = { action: 'deletePenyedia', id: penyediaToDelete.id };
+                  const res = await fetch(URL_APPS_SCRIPT, {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'text/plain' },
+                      body: JSON.stringify(payload)
+                  });
+                  const response = await res.json();
+                  if (response.status === 'success') {
+                      await fetchDatabase();
+                      setIsDeletePenyediaModalOpen(false);
+                      setPenyediaToDelete(null);
+                  } else {
+                      alert("Gagal menghapus penyedia: " + response.message);
+                  }
+              } catch(e) {
+                  console.error(e);
+                  alert("Terjadi kesalahan jaringan saat menghapus data penyedia.");
+              }
+              setIsSaving(false);
+          };
+
+          const handleEditChange = (e) => {
+            const { name, value } = e.target;
+            let updated = { ...currentEdit, [name]: value };
+            if (['vol1', 'vol2', 'vol3', 'hargaSatuan', 'pajak'].includes(name)) {
+                let v1 = parseFloat(updated.vol1) || 0; let v2 = parseFloat(updated.vol2) || 0; let v3 = parseFloat(updated.vol3) || 0;
+                let vols = [v1, v2, v3].filter(v => v > 0);
+                let multiplier = vols.length > 0 ? vols.reduce((a, b) => a * b, 1) : 0;
+                let harga = parseFloat(updated.hargaSatuan) || 0; let pajakPersen = parseFloat(updated.pajak) || 0;
+                let baseTotal = multiplier * harga;
+                updated.totalAnggaran = baseTotal + (baseTotal * pajakPersen / 100);
+            }
+            setCurrentEdit(updated);
+          };
+
+          const saveEditModal = async () => {
+            setIsSaving(true);
+            try {
+                const payload = { action: 'savePaket', data: currentEdit };
+                const res = await fetch(URL_APPS_SCRIPT, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain' },
+                    body: JSON.stringify(payload)
+                });
+                const response = await res.json();
+                
+                if (response.status === 'success') {
+                    await fetchDatabase(); 
+                    closeEditModal();
+                } else {
+                    alert("Gagal menyimpan: " + response.message);
+                }
+            } catch(e) {
+                console.error(e);
+                alert("Terjadi kesalahan jaringan saat menyimpan data.");
+            }
+            setIsSaving(false);
+          };
+
+          // --- HANDLER MODAL PENYEDIA & FILE UPLOAD ---
+          const openPenyediaModal = (penyedia = null) => {
+            if (penyedia) {
+                const sanitizeData = {};
+                Object.keys(penyedia).forEach(k => sanitizeData[k] = penyedia[k] || "");
+                setCurrentPenyedia(sanitizeData);
+            } else {
+                setCurrentPenyedia({ id: '' }); 
+            }
+            setFileUpload(null); 
+            setIsPenyediaModalOpen(true);
+          };
+
+          const closePenyediaModal = () => { setIsPenyediaModalOpen(false); setCurrentPenyedia(null); setFileUpload(null); };
+
+          const handlePenyediaChange = (e) => { setCurrentPenyedia({ ...currentPenyedia, [e.target.name]: e.target.value }); };
+
+          const appendPenyediaTags = (field, text) => {
+             let currentVal = currentPenyedia[field] || "";
+             if (currentVal.includes(text)) return; 
+             let newVal = currentVal ? currentVal + ",\n" + text : text;
+             setCurrentPenyedia({ ...currentPenyedia, [field]: newVal });
+          };
+
+          const handleFileChange = (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onloadend = () => {
+                    setFileUpload({
+                        base64: reader.result,
+                        name: file.name,
+                        mimeType: file.type
+                    });
+                };
+                reader.readAsDataURL(file);
+            } else {
+                setFileUpload(null);
+            }
+          };
+
+          const savePenyediaModal = async () => {
+            setIsSaving(true);
+            try {
+                const payload = { 
+                    action: 'savePenyedia', 
+                    data: currentPenyedia,
+                    fileData: fileUpload 
+                };
+
+                const res = await fetch(URL_APPS_SCRIPT, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain' },
+                    body: JSON.stringify(payload)
+                });
+                const response = await res.json();
+
+                if (response.status === 'success') {
+                    await fetchDatabase(); 
+                    closePenyediaModal();
+                } else {
+                    alert("Gagal menyimpan: " + response.message);
+                }
+            } catch (e) {
+                console.error(e);
+                alert("Terjadi kesalahan jaringan saat menyimpan data/upload.");
+            }
+            setIsSaving(false);
+          };
+
+          let liveStatus = "Belum Mulai"; let liveLama = "-";
+          if (currentEdit) {
+            if (currentEdit.kodeRUP) liveStatus = "Finalisasi RUP";
+            if (currentEdit.noSPK && currentEdit.tglSPK) liveStatus = "Sudah SPK";
+            if (currentEdit.noSPMK && currentEdit.tglSPMK) liveStatus = "Sudah SPMK";
+            if (currentEdit.noBAST && currentEdit.tglBAST) liveStatus = "Sudah BAST";
+            if (currentEdit.noSPP && currentEdit.tglSPP) liveStatus = "Sudah SPP";
+            if (currentEdit.noBAPP && currentEdit.tglBAPP) liveStatus = "Sudah BAPP / Selesai";
+
+            if (currentEdit.tglMulaiKontrak && currentEdit.tglAkhirKontrak) {
+               const start = new Date(currentEdit.tglMulaiKontrak); const end = new Date(currentEdit.tglAkhirKontrak);
+               liveLama = Math.ceil((end - start) / (1000 * 60 * 60 * 24)) + " Hari";
+            }
+          }
+
+          if (loadingData) return (
+             <div className="flex flex-col h-screen items-center justify-center bg-gray-50">
+                 <div className="loader mb-4"></div>
+                 <div className="text-blue-800 font-bold">Sinkronisasi Database Spreadsheet...</div>
+                 <div className="text-xs text-gray-500 mt-2">Mohon tunggu, menarik data dari Google Apps Script.</div>
+             </div>
+          );
+
+          return (
+            <div className="flex h-screen bg-gray-50 overflow-hidden">
+                
+              <datalist id="penyediaList">
+                  {penyediaData.map((p, idx) => <option key={idx} value={p.nama} />)}
+              </datalist>
+
+              <div className="w-64 bg-resistance text-white flex flex-col shadow-xl flex-shrink-0">
+                <div className="p-6 flex items-center gap-3 border-b border-blue-800">
+                  <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/a/a4/Lambang_Provinsi_Jawa_Timur.png/180px-Lambang_Provinsi_Jawa_Timur.png" alt="Logo Jatim" className="w-10 h-12 object-contain bg-white rounded p-1" />
+                  <div>
+                    <h1 className="font-bold text-sm tracking-wide">MONITORING LALIN</h1>
+                    <p className="text-xs text-blue-200">DISHUB JATIM</p>
+                  </div>
+                </div>
+                <nav className="flex-1 p-4 space-y-2">
+                  <button onClick={() => setActiveTab('dashboard')} className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${activeTab === 'dashboard' ? 'bg-blue-800 font-semibold' : 'hover:bg-blue-800/50 text-blue-100'}`}><IconDashboard /> Dashboard</button>
+                  <button onClick={() => setActiveTab('paket')} className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${activeTab === 'paket' ? 'bg-blue-800 font-semibold' : 'hover:bg-blue-800/50 text-blue-100'}`}><IconFolder /> Data Paket Pekerjaan</button>
+                  <button onClick={() => setActiveTab('penyedia')} className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${activeTab === 'penyedia' ? 'bg-blue-800 font-semibold' : 'hover:bg-blue-800/50 text-blue-100'}`}><IconBuilding /> Database Penyedia</button>
+                </nav>
+                <div className="p-4 text-xs text-blue-300 text-center border-t border-blue-800">V.1.0 &copy; 2026 Pemprov Jatim</div>
+              </div>
+
+              <div className="flex-1 flex flex-col overflow-hidden relative">
+                <header className="bg-white shadow-sm border-b px-8 py-4 flex justify-between items-center z-10 flex-shrink-0">
+                  <h2 className="text-xl font-bold text-gray-800">
+                    {activeTab === 'dashboard' ? 'Dashboard Monitoring' : activeTab === 'paket' ? 'Manajemen Paket Pekerjaan' : 'Manajemen Legalitas Penyedia'}
+                  </h2>
+                  <div className="flex items-center gap-4">
+                     <div className="text-sm font-medium text-gray-500">Tahun Anggaran 2026</div>
+                     <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center text-resistance font-bold border border-blue-200">AD</div>
+                  </div>
+                </header>
+
+                <main className="flex-1 overflow-y-auto p-8 bg-gray-50">
+                  {/* TAB: DASHBOARD */}
+                  {activeTab === 'dashboard' && (
+                    <div className="space-y-6">
+                      <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
+                        <div className="flex items-center justify-between mb-4 border-b pb-2">
+                            <div className="flex items-center gap-2 text-gray-700 font-semibold"><IconFilter /> <span>Filter Cerdas</span></div>
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-4">
+                            <div className="relative flex items-center md:col-span-2">
+                                <div className="absolute left-3 text-gray-400"><IconSearch /></div>
+                                <input type="text" placeholder="Cari Nama Belanja..." className="border border-gray-300 p-2 pl-9 rounded-lg text-sm w-full" onChange={(e) => handleFilterChange('namaBelanja', e.target.value)} />
+                            </div>
+                            <select className="border border-gray-300 p-2 rounded-lg text-sm" onChange={(e) => handleFilterChange('kewenangan', e.target.value)}>
+                                <option value="Semua">Semua Kewenangan</option>
+                                {kewenanganList.map(k => <option key={k} value={k}>{k}</option>)}
+                            </select>
+                            <select className="border border-gray-300 p-2 rounded-lg text-sm" onChange={(e) => handleFilterChange('statusKontrak', e.target.value)}>
+                                <option value="Semua">Semua Status Kontrak</option>
+                                <option value="Belum Mulai">Belum Mulai</option>
+                                <option value="Finalisasi RUP">Finalisasi RUP</option>
+                                <option value="Sudah SPK">Sudah SPK</option>
+                                <option value="Sudah BAPP / Selesai">Selesai</option>
+                            </select>
+                            <button onClick={() => setShowAdvancedFilter(!showAdvancedFilter)} className="border border-blue-200 p-2 rounded-lg text-sm text-blue-700 bg-blue-50 font-medium hover:bg-blue-100 flex justify-center items-center gap-2 transition">
+                                <IconSettings /> {showAdvancedFilter ? 'Sembunyikan Filter Lanjutan' : 'Tampilkan Filter Lanjutan'}
+                            </button>
+                        </div>
+                        
+                        {showAdvancedFilter && (
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 mb-4 p-4 bg-gray-50 border border-gray-200 rounded-lg">
+                                <div><label className="text-xs text-gray-500 font-medium mb-1 block">Fase Anggaran</label><select className="w-full border p-1.5 rounded text-xs" onChange={(e) => handleFilterChange('faseAnggaran', e.target.value)}><option value="Semua">Semua</option>{getDynamicOptions('faseAnggaran').map(opt => <option key={opt} value={opt}>{opt}</option>)}</select></div>
+                                <div><label className="text-xs text-gray-500 font-medium mb-1 block">Sub Kegiatan Belanja</label><select className="w-full border p-1.5 rounded text-xs" onChange={(e) => handleFilterChange('subKegiatan', e.target.value)}><option value="Semua">Semua</option>{getDynamicOptions('subKegiatan').map(opt => <option key={opt} value={opt}>{opt}</option>)}</select></div>
+                                <div><label className="text-xs text-gray-500 font-medium mb-1 block">Kode Rekening</label><select className="w-full border p-1.5 rounded text-xs" onChange={(e) => handleFilterChange('kodeRekening', e.target.value)}><option value="Semua">Semua</option>{getDynamicOptions('kodeRekening').map(opt => <option key={opt} value={opt}>{opt}</option>)}</select></div>
+                                <div><label className="text-xs text-gray-500 font-medium mb-1 block">Kategori Belanja</label><select className="w-full border p-1.5 rounded text-xs" onChange={(e) => handleFilterChange('kategoriBelanja', e.target.value)}><option value="Semua">Semua</option>{getDynamicOptions('kategoriBelanja').map(opt => <option key={opt} value={opt}>{opt}</option>)}</select></div>
+                                <div><label className="text-xs text-gray-500 font-medium mb-1 block">Jenis Belanja</label><select className="w-full border p-1.5 rounded text-xs" onChange={(e) => handleFilterChange('jenisBelanja', e.target.value)}><option value="Semua">Semua</option>{getDynamicOptions('jenisBelanja').map(opt => <option key={opt} value={opt}>{opt}</option>)}</select></div>
+                                <div><label className="text-xs text-gray-500 font-medium mb-1 block">Objek Belanja</label><select className="w-full border p-1.5 rounded text-xs" onChange={(e) => handleFilterChange('objekBelanja', e.target.value)}><option value="Semua">Semua</option>{getDynamicOptions('objekBelanja').map(opt => <option key={opt} value={opt}>{opt}</option>)}</select></div>
+                                <div><label className="text-xs text-gray-500 font-medium mb-1 block">Kriteria Belanja</label><select className="w-full border p-1.5 rounded text-xs" onChange={(e) => handleFilterChange('kriteriaBelanja', e.target.value)}><option value="Semua">Semua</option>{getDynamicOptions('kriteriaBelanja').map(opt => <option key={opt} value={opt}>{opt}</option>)}</select></div>
+                                <div><label className="text-xs text-gray-500 font-medium mb-1 block">Lokasi Pekerjaan</label><select className="w-full border p-1.5 rounded text-xs" onChange={(e) => handleFilterChange('lokasiPekerjaan', e.target.value)}><option value="Semua">Semua</option>{getDynamicOptions('lokasiPekerjaan').map(opt => <option key={opt} value={opt}>{opt}</option>)}</select></div>
+                                <div><label className="text-xs text-gray-500 font-medium mb-1 block">Klasifikasi Paket</label><select className="w-full border p-1.5 rounded text-xs" onChange={(e) => handleFilterChange('klasifikasiPaket', e.target.value)}><option value="Semua">Semua</option>{getDynamicOptions('klasifikasiPaket').map(opt => <option key={opt} value={opt}>{opt}</option>)}</select></div>
+                                <div><label className="text-xs text-gray-500 font-medium mb-1 block">PIC Pelaksana</label><select className="w-full border p-1.5 rounded text-xs" onChange={(e) => handleFilterChange('pic', e.target.value)}><option value="Semua">Semua</option>{getDynamicOptions('pic').map(opt => <option key={opt} value={opt}>{opt}</option>)}</select></div>
+                                <div><label className="text-xs text-gray-500 font-medium mb-1 block">Petugas Lalin</label><select className="w-full border p-1.5 rounded text-xs" onChange={(e) => handleFilterChange('petugasLalin', e.target.value)}><option value="Semua">Semua</option>{petugasLalinList.map(p => <option key={p} value={p}>{p}</option>)}</select></div>
+                                <div><label className="text-xs text-gray-500 font-medium mb-1 block">Kategori Pengadaan</label><select className="w-full border p-1.5 rounded text-xs" onChange={(e) => handleFilterChange('kategoriPengadaan', e.target.value)}><option value="Semua">Semua</option>{kategoriPengadaanList.map(p => <option key={p} value={p}>{p}</option>)}</select></div>
+                                <div><label className="text-xs text-gray-500 font-medium mb-1 block">Metode Pemilihan</label><select className="w-full border p-1.5 rounded text-xs" onChange={(e) => handleFilterChange('metodePemilihan', e.target.value)}><option value="Semua">Semua</option>{metodePemilihanList.map(m => <option key={m} value={m}>{m}</option>)}</select></div>
+                                <div><label className="text-xs text-gray-500 font-medium mb-1 block">Penyedia</label><select className="w-full border p-1.5 rounded text-xs" onChange={(e) => handleFilterChange('penyedia', e.target.value)}><option value="Semua">Semua</option>{getDynamicOptions('penyedia').map(opt => <option key={opt} value={opt}>{opt}</option>)}</select></div>
+                            </div>
+                        )}
+                        
+                        <div className="flex flex-col md:flex-row items-center gap-3 p-3 bg-blue-50 rounded-lg border border-blue-100 w-fit">
+                            <span className="text-sm font-semibold text-blue-800">Cek Pekerjaan Akan Selesai:</span>
+                            <div className="flex items-center gap-2">
+                                <input type="date" className="border p-1.5 rounded text-sm text-gray-600" onChange={(e) => handleFilterChange('tglAwal', e.target.value)} title="Tanggal Awal" />
+                                <span className="text-gray-500 text-sm">s/d</span>
+                                <input type="date" className="border p-1.5 rounded text-sm text-gray-600" onChange={(e) => handleFilterChange('tglAkhir', e.target.value)} title="Tanggal Akhir" />
+                            </div>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        <div className="bg-white p-5 rounded-xl shadow-sm border-l-4 border-blue-500"><p className="text-gray-500 text-sm font-medium mb-1">Total Paket</p><h3 className="text-2xl font-bold text-gray-800">{summary.jumlahPaket}</h3></div>
+                        <div className="bg-white p-5 rounded-xl shadow-sm border-l-4 border-yellow-500"><p className="text-gray-500 text-sm font-medium mb-1">Total Pagu Anggaran</p><h3 className="text-2xl font-bold text-gray-800">Rp {summary.totalPagu.toLocaleString('id-ID')}</h3></div>
+                        <div className="bg-white p-5 rounded-xl shadow-sm border-l-4 border-green-500"><p className="text-gray-500 text-sm font-medium mb-1">Total Nilai Kontrak</p><h3 className="text-2xl font-bold text-gray-800">Rp {summary.totalKontrak.toLocaleString('id-ID')}</h3></div>
+                        <div className="bg-white p-5 rounded-xl shadow-sm border-l-4 border-purple-500"><p className="text-gray-500 text-sm font-medium mb-1">Total Realisasi (Selesai)</p><h3 className="text-2xl font-bold text-gray-800">Rp {summary.totalRealisasi.toLocaleString('id-ID')}</h3></div>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-4">
+                         <div className="bg-green-50 p-4 rounded-xl border border-green-100 flex items-center justify-between"><div><p className="text-green-600 text-sm font-medium">Paket Selesai</p><h3 className="text-xl font-bold text-green-700">{summary.paketSelesai}</h3></div></div>
+                         <div className="bg-blue-50 p-4 rounded-xl border border-blue-100 flex items-center justify-between"><div><p className="text-blue-600 text-sm font-medium">Paket Berjalan</p><h3 className="text-xl font-bold text-blue-700">{summary.paketBerjalan}</h3></div></div>
+                         <div className="bg-red-50 p-4 rounded-xl border border-red-100 flex items-center justify-between"><div><p className="text-red-600 text-sm font-medium">Belum Kontrak</p><h3 className="text-xl font-bold text-red-700">{summary.paketBelumKontrak}</h3></div></div>
+                      </div>
+
+                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div className="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
+                          <h3 className="text-base font-bold text-gray-700 mb-4">Pagu vs Realisasi per Sub Kegiatan</h3>
+                          <div className="h-72">
+                            <ResponsiveContainer width="100%" height="100%">
+                              <BarChart data={chartDataSubKegiatan} margin={{ top: 5, right: 20, bottom: 25, left: 20 }}>
+                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eee" />
+                                <XAxis dataKey="name" tick={{fontSize: 10}} interval={0} angle={-15} textAnchor="end" />
+                                <YAxis tick={{fontSize: 11}} tickFormatter={(val) => `Rp${val/1000000}M`} />
+                                <RechartsTooltip formatter={(val) => `Rp ${val.toLocaleString('id-ID')}`} />
+                                <Legend wrapperStyle={{fontSize: '12px'}} />
+                                <Bar dataKey="pagu" name="Pagu Anggaran" fill="#1c3b6e" radius={[4,4,0,0]} />
+                                <Bar dataKey="realisasi" name="Realisasi" fill="#2ecc71" radius={[4,4,0,0]} />
+                              </BarChart>
+                            </ResponsiveContainer>
+                          </div>
+                        </div>
+
+                        <div className="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
+                          <h3 className="text-base font-bold text-gray-700 mb-4">Distribusi Status Kontrak</h3>
+                          <div className="h-72 flex justify-center items-center">
+                            <ResponsiveContainer width="100%" height="100%">
+                              <PieChart>
+                                <Pie data={[ { name: 'Selesai', value: summary.paketSelesai }, { name: 'Berjalan', value: summary.paketBerjalan }, { name: 'Belum Kontrak', value: summary.paketBelumKontrak }].filter(d => d.value > 0)} cx="50%" cy="50%" innerRadius={60} outerRadius={90} fill="#8884d8" paddingAngle={5} dataKey="value" label={({name, percent}) => `${name} ${(percent * 100).toFixed(0)}%`}>
+                                  <Cell fill="#2ecc71" /><Cell fill="#f1c40f" /><Cell fill="#e74c3c" />
+                                </Pie>
+                                <RechartsTooltip />
+                              </PieChart>
+                            </ResponsiveContainer>
+                          </div>
+                        </div>
+                        
+                        <div className="bg-white p-5 rounded-xl shadow-sm border border-gray-100 lg:col-span-2">
+                          <div className="flex items-center gap-2 mb-4"><IconFolder /><h3 className="text-base font-bold text-gray-700">Daftar Lengkap Paket Pekerjaan Terfilter</h3></div>
+                          <div className="flex flex-col gap-3 max-h-[600px] overflow-y-auto pr-2">
+                              {filteredPaket.length > 0 ? filteredPaket.map(row => (
+                                  <div key={row.id} className="border border-gray-200 rounded-lg p-4 bg-white shadow-sm hover:shadow-md transition">
+                                      <div className="flex justify-between items-start mb-3 border-b border-gray-100 pb-3">
+                                          <div>
+                                              <h4 className="font-bold text-resistance text-base leading-tight mb-1">{row.namaBelanja}</h4>
+                                              <p className="text-xs text-gray-500 font-medium">Target Selesai: <span className="text-red-500">{formatTanggalIndo(row.tglAkhirKontrak)}</span> | Penyedia: {row.penyedia || '-'}</p>
+                                          </div>
+                                          <span className={`px-2.5 py-1 rounded-md text-[11px] font-bold tracking-wide whitespace-nowrap shadow-sm border ${row.statusKontrak === 'Sudah BAPP / Selesai' ? 'bg-green-50 text-green-700 border-green-200' : row.statusKontrak === 'Belum Mulai' ? 'bg-red-50 text-red-700 border-red-200' : 'bg-yellow-50 text-yellow-700 border-yellow-200'}`}>{row.statusKontrak}</span>
+                                      </div>
+                                      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-y-3 gap-x-4 text-xs text-gray-700">
+                                          <div><span className="block text-gray-400 font-medium text-[10px] uppercase mb-0.5">Fase Anggaran</span><span className="font-medium text-blue-700">{row.faseAnggaran || '-'}</span></div>
+                                          <div><span className="block text-gray-400 font-medium text-[10px] uppercase mb-0.5">Sub Kegiatan</span><span className="font-medium">{row.subKegiatan || '-'}</span></div>
+                                          <div><span className="block text-gray-400 font-medium text-[10px] uppercase mb-0.5">Kode Rekening</span><span className="font-medium">{row.kodeRekening || '-'}</span></div>
+                                          <div><span className="block text-gray-400 font-medium text-[10px] uppercase mb-0.5">Kategori / Jenis</span>{row.kategoriBelanja || '-'} / {row.jenisBelanja || '-'}</div>
+                                          <div><span className="block text-gray-400 font-medium text-[10px] uppercase mb-0.5">Objek / Kriteria</span>{row.objekBelanja || '-'} / {row.kriteriaBelanja || '-'}</div>
+                                          <div><span className="block text-gray-400 font-medium text-[10px] uppercase mb-0.5">Lokasi Pekerjaan</span>{row.lokasiPekerjaan || '-'}</div>
+                                          <div><span className="block text-gray-400 font-medium text-[10px] uppercase mb-0.5">Klasifikasi Paket</span>{row.klasifikasiPaket || '-'}</div>
+                                          <div><span className="block text-gray-400 font-medium text-[10px] uppercase mb-0.5">PIC Pelaksana</span>{row.pic || '-'}</div>
+                                          <div><span className="block text-gray-400 font-medium text-[10px] uppercase mb-0.5">Kewenangan</span>{row.kewenangan || '-'}</div>
+                                          <div><span className="block text-gray-400 font-medium text-[10px] uppercase mb-0.5">Petugas Lalin</span>{row.petugasLalin || '-'}</div>
+                                          <div><span className="block text-gray-400 font-medium text-[10px] uppercase mb-0.5">Metode / Pengadaan</span>{row.metodePemilihan || '-'} / {row.kategoriPengadaan || '-'}</div>
+                                          <div><span className="block text-gray-400 font-medium text-[10px] uppercase mb-0.5">Pagu Anggaran</span><span className="text-yellow-700 font-bold bg-yellow-50 px-1 py-0.5 rounded">Rp {getCleanNumber(row.totalAnggaran).toLocaleString('id-ID')}</span></div>
+                                      </div>
+                                  </div>
+                              )) : <div className="text-center p-8 text-gray-400 bg-gray-50 border rounded-lg">Tidak ada data paket pekerjaan.</div>}
+                          </div>
+                        </div>
+
+                        <div className="bg-white p-5 rounded-xl shadow-sm border border-gray-100 lg:col-span-2">
+                          <div className="flex items-center gap-2 mb-4"><IconMap /><h3 className="text-base font-bold text-gray-700">Peta Sebaran Lokasi Pekerjaan</h3></div>
+                          <div className="h-96 bg-gray-100 rounded-lg relative z-0" id="map-container"><MapComponent data={filteredPaket} /></div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* TAB: DATA PAKET */}
+                  {activeTab === 'paket' && (
+                    <div className="bg-white rounded-xl shadow-sm border border-gray-100 flex flex-col h-full min-h-[500px]">
+                      <div className="p-4 border-b flex flex-col md:flex-row justify-between items-start md:items-center bg-gray-50 rounded-t-xl gap-3">
+                        <h3 className="font-bold text-gray-700">Master Data Paket Pekerjaan</h3>
+                        <div className="flex flex-col sm:flex-row gap-2 w-full md:w-auto">
+                          <div className="relative">
+                              <div className="absolute left-3 top-2.5 text-gray-400"><IconSearch /></div>
+                              <input type="text" placeholder="Cari data paket..." value={searchPaket} onChange={(e) => setSearchPaket(e.target.value)} className="w-full sm:w-64 border border-gray-300 p-2 pl-9 rounded-lg text-sm focus:ring-2 focus:ring-blue-200" />
+                          </div>
+                          <select value={colFilters['kewenangan'] || ''} onChange={(e) => handleColFilterChange('kewenangan', e.target.value)} className="w-full sm:w-48 border border-gray-300 p-2 rounded-lg text-sm focus:ring-2 focus:ring-blue-200">
+                              <option value="">Semua Kewenangan</option>
+                              {kewenanganList.map(k => <option key={k} value={k}>{k}</option>)}
+                          </select>
+                          <button onClick={() => exportToExcel(processedPaketData, 'Data_Paket_Lalin')} className="flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm transition justify-center"><IconExcel /> Ekspor Excel</button>
+                          <button onClick={() => openEditModal()} className="flex items-center gap-2 px-4 py-2 bg-resistance hover:bg-blue-800 text-white rounded-lg text-sm transition justify-center"><IconPlus /> Tambah Baru</button>
+                        </div>
+                      </div>
+                      <div className="overflow-x-auto flex-1">
+                        <table className="w-full text-left text-sm whitespace-nowrap">
+                          <thead className="bg-gray-100 text-gray-600 sticky top-0 z-10">
+                            <tr>
+                              <th className="p-3 border-b font-semibold text-center align-top pt-4">Aksi</th>
+                              <th className="p-3 border-b font-semibold hover:bg-gray-200 cursor-pointer transition align-top" onClick={() => requestSort('statusKontrak')}>
+                                <div className="flex items-center justify-between mb-1"><span>Status</span><span className="text-[10px] text-gray-400">{sortConfig.key === 'statusKontrak' ? (sortConfig.direction === 'ascending' ? '▲' : '▼') : '↕'}</span></div>
+                                <input type="text" placeholder="Filter..." onClick={e => e.stopPropagation()} onChange={e => handleColFilterChange('statusKontrak', e.target.value)} className="w-full border border-gray-300 rounded px-2 py-1 text-xs font-normal bg-white" />
+                              </th>
+                              <th className="p-3 border-b font-semibold hover:bg-gray-200 cursor-pointer transition align-top" onClick={() => requestSort('faseAnggaran')}>
+                                <div className="flex items-center justify-between mb-1"><span>Fase Anggaran</span><span className="text-[10px] text-gray-400">{sortConfig.key === 'faseAnggaran' ? (sortConfig.direction === 'ascending' ? '▲' : '▼') : '↕'}</span></div>
+                                <input type="text" placeholder="Filter..." onClick={e => e.stopPropagation()} onChange={e => handleColFilterChange('faseAnggaran', e.target.value)} className="w-full border border-gray-300 rounded px-2 py-1 text-xs font-normal bg-white" />
+                              </th>
+                              <th className="p-3 border-b font-semibold hover:bg-gray-200 cursor-pointer transition align-top w-72 whitespace-normal" onClick={() => requestSort('subKegiatan')}>
+                                <div className="flex items-center justify-between mb-1"><span>Sub Kegiatan</span><span className="text-[10px] text-gray-400">{sortConfig.key === 'subKegiatan' ? (sortConfig.direction === 'ascending' ? '▲' : '▼') : '↕'}</span></div>
+                                <input type="text" placeholder="Filter..." onClick={e => e.stopPropagation()} onChange={e => handleColFilterChange('subKegiatan', e.target.value)} className="w-full border border-gray-300 rounded px-2 py-1 text-xs font-normal bg-white" />
+                              </th>
+                              <th className="p-3 border-b font-semibold hover:bg-gray-200 cursor-pointer transition align-top w-80 whitespace-normal" onClick={() => requestSort('namaBelanja')}>
+                                <div className="flex items-center justify-between mb-1"><span>Nama Belanja</span><span className="text-[10px] text-gray-400">{sortConfig.key === 'namaBelanja' ? (sortConfig.direction === 'ascending' ? '▲' : '▼') : '↕'}</span></div>
+                                <input type="text" placeholder="Filter..." onClick={e => e.stopPropagation()} onChange={e => handleColFilterChange('namaBelanja', e.target.value)} className="w-full border border-gray-300 rounded px-2 py-1 text-xs font-normal bg-white" />
+                              </th>
+                              <th className="p-3 border-b font-semibold hover:bg-gray-200 cursor-pointer transition align-top" onClick={() => requestSort('totalAnggaran')}>
+                                <div className="flex items-center justify-between mb-1"><span>Pagu Anggaran</span><span className="text-[10px] text-gray-400">{sortConfig.key === 'totalAnggaran' ? (sortConfig.direction === 'ascending' ? '▲' : '▼') : '↕'}</span></div>
+                                <input type="text" placeholder="Filter..." onClick={e => e.stopPropagation()} onChange={e => handleColFilterChange('totalAnggaran', e.target.value)} className="w-full border border-gray-300 rounded px-2 py-1 text-xs font-normal bg-white" />
+                              </th>
+                              <th className="p-3 border-b font-semibold hover:bg-gray-200 cursor-pointer transition align-top" onClick={() => requestSort('nilaiKontrak')}>
+                                <div className="flex items-center justify-between mb-1"><span>Nilai Kontrak</span><span className="text-[10px] text-gray-400">{sortConfig.key === 'nilaiKontrak' ? (sortConfig.direction === 'ascending' ? '▲' : '▼') : '↕'}</span></div>
+                                <input type="text" placeholder="Filter..." onClick={e => e.stopPropagation()} onChange={e => handleColFilterChange('nilaiKontrak', e.target.value)} className="w-full border border-gray-300 rounded px-2 py-1 text-xs font-normal bg-white" />
+                              </th>
+                              <th className="p-3 border-b font-semibold hover:bg-gray-200 cursor-pointer transition align-top" onClick={() => requestSort('petugasLalin')}>
+                                <div className="flex items-center justify-between mb-1"><span>Petugas Lalin</span><span className="text-[10px] text-gray-400">{sortConfig.key === 'petugasLalin' ? (sortConfig.direction === 'ascending' ? '▲' : '▼') : '↕'}</span></div>
+                                <input type="text" placeholder="Filter..." onClick={e => e.stopPropagation()} onChange={e => handleColFilterChange('petugasLalin', e.target.value)} className="w-full border border-gray-300 rounded px-2 py-1 text-xs font-normal bg-white" />
+                              </th>
+                              <th className="p-3 border-b font-semibold hover:bg-gray-200 cursor-pointer transition align-top" onClick={() => requestSort('penyedia')}>
+                                <div className="flex items-center justify-between mb-1"><span>Penyedia</span><span className="text-[10px] text-gray-400">{sortConfig.key === 'penyedia' ? (sortConfig.direction === 'ascending' ? '▲' : '▼') : '↕'}</span></div>
+                                <input type="text" placeholder="Filter..." onClick={e => e.stopPropagation()} onChange={e => handleColFilterChange('penyedia', e.target.value)} className="w-full border border-gray-300 rounded px-2 py-1 text-xs font-normal bg-white" />
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {processedPaketData.length > 0 ? processedPaketData.map((row, i) => (
+                              <tr key={i} className="hover:bg-blue-50 border-b border-gray-50 transition">
+                                <td className="p-3 text-center align-top flex justify-center gap-2">
+                                    <button onClick={() => openEditModal(row)} className="text-white hover:bg-blue-700 bg-blue-600 p-1.5 rounded transition shadow-sm inline-flex items-center gap-1" title="Edit Data Paket"><IconEdit /> Edit</button>
+                                    <button onClick={() => confirmDeletePaket(row)} className="text-white hover:bg-red-700 bg-red-600 p-1.5 rounded transition shadow-sm inline-flex items-center gap-1" title="Hapus Data Paket"><IconTrash /> Hapus</button>
+                                </td>
+                                <td className="p-3 align-top"><span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${row.statusKontrak === 'Sudah BAPP / Selesai' ? 'bg-green-100 text-green-700' : row.statusKontrak === 'Belum Mulai' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'}`}>{row.statusKontrak}</span></td>
+                                <td className="p-3 text-gray-600 font-medium align-top">{row.faseAnggaran || '-'}</td>
+                                <td className="p-3 align-top"><div className="text-gray-600 whitespace-normal w-72 line-clamp-3 leading-snug" title={row.subKegiatan}>{row.subKegiatan}</div></td>
+                                <td className="p-3 align-top"><div className="font-medium text-gray-800 whitespace-normal w-80 line-clamp-3 leading-snug" title={row.namaBelanja}>{row.namaBelanja}</div></td>
+                                <td className="p-3 align-top">Rp {getCleanNumber(row.totalAnggaran).toLocaleString('id-ID')}</td>
+                                <td className="p-3 align-top">Rp {getCleanNumber(row.nilaiKontrak).toLocaleString('id-ID')}</td>
+                                <td className="p-3 align-top">{row.petugasLalin || '-'}</td>
+                                <td className="p-3 align-top">{row.penyedia || '-'}</td>
+                              </tr>
+                            )) : <tr><td colSpan="9" className="p-6 text-center text-gray-500">Belum ada data di Spreadsheet.</td></tr>}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* TAB: DATA PENYEDIA */}
+                  {activeTab === 'penyedia' && (
+                    <div className="bg-white rounded-xl shadow-sm border border-gray-100 flex flex-col h-full min-h-[500px]">
+                      <div className="p-4 border-b flex justify-between items-center bg-gray-50 rounded-t-xl">
+                        <h3 className="font-bold text-gray-700">Informasi Legalitas Penyedia</h3>
+                        <div className="flex gap-2">
+                          <button onClick={() => exportToExcel(penyediaData, 'Data_Penyedia')} className="flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm transition"><IconExcel /> Ekspor Excel</button>
+                          <button onClick={() => openPenyediaModal()} className="flex items-center gap-2 px-4 py-2 bg-resistance hover:bg-blue-800 text-white rounded-lg text-sm transition"><IconPlus /> Tambah Penyedia</button>
+                        </div>
+                      </div>
+                      <div className="overflow-x-auto flex-1">
+                        <table className="w-full text-left text-sm whitespace-nowrap">
+                          <thead className="bg-gray-100 text-gray-600">
+                            <tr>
+                              <th className="p-3 border-b font-semibold text-center">Aksi</th>
+                              <th className="p-3 border-b font-semibold">Nama Penyedia</th>
+                              <th className="p-3 border-b font-semibold">NIB</th>
+                              <th className="p-3 border-b font-semibold">Kode KBLI</th>
+                              <th className="p-3 border-b font-semibold">Status KBLI</th>
+                              <th className="p-3 border-b font-semibold">SBU</th>
+                              <th className="p-3 border-b font-semibold">Dokumen</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {penyediaData.length > 0 ? penyediaData.map((row, i) => (
+                              <tr key={i} className="hover:bg-blue-50 border-b border-gray-50">
+                                <td className="p-3 text-center flex justify-center gap-2">
+                                    <button onClick={() => openPenyediaModal(row)} className="text-white hover:bg-blue-700 bg-blue-600 p-1.5 rounded transition shadow-sm inline-flex items-center gap-1"><IconEdit /> Edit</button>
+                                    <button onClick={() => confirmDeletePenyedia(row)} className="text-white hover:bg-red-700 bg-red-600 p-1.5 rounded transition shadow-sm inline-flex items-center gap-1" title="Hapus Data Penyedia"><IconTrash /> Hapus</button>
+                                </td>
+                                <td className="p-3 font-medium text-gray-800">{row.nama}</td>
+                                <td className="p-3">{row.nib}</td>
+                                <td className="p-3 whitespace-normal max-w-xs truncate">{row.kbli}</td>
+                                <td className="p-3"><span className={`px-2 py-1 rounded-md text-xs ${row.statusKbli === 'Terverifikasi' ? 'bg-blue-100 text-blue-700' : 'bg-gray-200 text-gray-700'}`}>{row.statusKbli}</span></td>
+                                <td className="p-3 whitespace-normal max-w-xs truncate" title={row.sbu}>{row.sbu}</td>
+                                <td className="p-3">
+                                   {row.urlDokumen ? <a href={row.urlDokumen} target="_blank" className="text-blue-600 hover:text-blue-800 flex items-center gap-1 font-medium"><IconExternalLink/> Buka File</a> : <span className="text-gray-400 italic">Kosong</span>}
+                                </td>
+                              </tr>
+                            )) : <tr><td colSpan="7" className="p-6 text-center text-gray-500">Belum ada data penyedia di Spreadsheet.</td></tr>}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
+
+                </main>
+              </div>
+
+              {/* MODAL UPDATE PAKET */}
+              {isEditModalOpen && currentEdit && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-60 backdrop-blur-sm p-4">
+                  <div className="bg-white rounded-xl shadow-2xl w-full max-w-6xl max-h-[95vh] flex flex-col">
+                    <div className="p-5 border-b bg-gray-50 rounded-t-xl flex justify-between items-center sticky top-0 z-10">
+                      <div><h2 className="text-xl font-bold text-gray-800">Formulir Update Paket Pekerjaan</h2></div>
+                      <div className="flex gap-4 items-center">
+                          <div className="text-right"><div className="text-xs text-gray-500 font-medium">Status Kalkulasi</div><span className={`px-2 py-1 rounded-md text-xs font-bold inline-block mt-1 ${liveStatus === 'Sudah BAPP / Selesai' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}`}>{liveStatus} ({liveLama})</span></div>
+                          <button onClick={closeEditModal} className="text-gray-400 hover:text-red-500 hover:bg-red-50 p-2 rounded-full"><IconX /></button>
+                      </div>
+                    </div>
+
+                    <div className="p-6 overflow-y-auto bg-white flex-1">
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-x-6 gap-y-5 text-sm">
+                          <div className="col-span-1 md:col-span-3 border-b pb-2 mb-2"><h3 className="font-bold text-blue-800">1. Data Umum & Anggaran</h3></div>
+                          
+                          {/* MENGGUNAKAN GET DYNAMIC OPTIONS AGAR DATA SPREADSHEET MUNCUL DI DROPDOWN */}
+                          <div><label className="block text-gray-600 font-medium mb-1">Fase Anggaran</label>
+                              <input type="text" list="dl-fase" name="faseAnggaran" value={currentEdit.faseAnggaran} onChange={handleEditChange} className="w-full border p-2 rounded bg-gray-50 focus:ring-2 focus:ring-blue-200" placeholder="Ketik atau pilih..."/>
+                              <datalist id="dl-fase">{getDynamicOptions('faseAnggaran').map(opt => <option key={opt} value={opt} />)}</datalist>
+                          </div>
+                          <div><label className="block text-gray-600 font-medium mb-1">Sub Kegiatan Belanja</label>
+                              <input type="text" list="dl-sub" name="subKegiatan" value={currentEdit.subKegiatan} onChange={handleEditChange} className="w-full border p-2 rounded bg-gray-50"/>
+                              <datalist id="dl-sub">{getDynamicOptions('subKegiatan').map(opt => <option key={opt} value={opt} />)}</datalist>
+                          </div>
+                          <div><label className="block text-gray-600 font-medium mb-1">Kode Rekening Belanja</label>
+                              <input type="text" list="dl-rek" name="kodeRekening" value={currentEdit.kodeRekening} onChange={handleEditChange} className="w-full border p-2 rounded bg-gray-50"/>
+                              <datalist id="dl-rek">{getDynamicOptions('kodeRekening').map(opt => <option key={opt} value={opt} />)}</datalist>
+                          </div>
+                          <div><label className="block text-gray-600 font-medium mb-1">Kategori Belanja</label>
+                              <input type="text" list="dl-kat" name="kategoriBelanja" value={currentEdit.kategoriBelanja} onChange={handleEditChange} className="w-full border p-2 rounded bg-gray-50"/>
+                              <datalist id="dl-kat">{getDynamicOptions('kategoriBelanja').map(opt => <option key={opt} value={opt} />)}</datalist>
+                          </div>
+                          <div><label className="block text-gray-600 font-medium mb-1">Jenis Belanja</label>
+                              <input type="text" list="dl-jen" name="jenisBelanja" value={currentEdit.jenisBelanja} onChange={handleEditChange} className="w-full border p-2 rounded bg-gray-50"/>
+                              <datalist id="dl-jen">{getDynamicOptions('jenisBelanja').map(opt => <option key={opt} value={opt} />)}</datalist>
+                          </div>
+                          <div><label className="block text-gray-600 font-medium mb-1">Objek Belanja</label>
+                              <input type="text" list="dl-obj" name="objekBelanja" value={currentEdit.objekBelanja} onChange={handleEditChange} className="w-full border p-2 rounded bg-gray-50"/>
+                              <datalist id="dl-obj">{getDynamicOptions('objekBelanja').map(opt => <option key={opt} value={opt} />)}</datalist>
+                          </div>
+                          <div><label className="block text-gray-600 font-medium mb-1">Kriteria Belanja</label>
+                              <input type="text" list="dl-kri" name="kriteriaBelanja" value={currentEdit.kriteriaBelanja} onChange={handleEditChange} className="w-full border p-2 rounded bg-gray-50"/>
+                              <datalist id="dl-kri">{getDynamicOptions('kriteriaBelanja').map(opt => <option key={opt} value={opt} />)}</datalist>
+                          </div>
+                          
+                          <div className="col-span-1 md:col-span-2"><label className="block text-gray-600 font-medium mb-1">Nama Belanja</label><input type="text" name="namaBelanja" value={currentEdit.namaBelanja} onChange={handleEditChange} className="w-full border p-2 rounded bg-gray-50 font-bold" /></div>
+                          <div><label className="block text-gray-600 font-medium mb-1">Klasifikasi Paket</label>
+                              <input type="text" list="dl-klas" name="klasifikasiPaket" value={currentEdit.klasifikasiPaket} onChange={handleEditChange} className="w-full border p-2 rounded bg-gray-50"/>
+                              <datalist id="dl-klas">{getDynamicOptions('klasifikasiPaket').map(opt => <option key={opt} value={opt} />)}</datalist>
+                          </div>
+                          
+                          <div className="col-span-1 md:col-span-2"><label className="block text-gray-600 font-medium mb-1">Spesifikasi</label><input type="text" name="spesifikasi" value={currentEdit.spesifikasi} onChange={handleEditChange} className="w-full border p-2 rounded bg-gray-50" /></div>
+                          <div><label className="block text-gray-600 font-medium mb-1">Lokasi Pekerjaan</label><input type="text" name="lokasiPekerjaan" value={currentEdit.lokasiPekerjaan} onChange={handleEditChange} className="w-full border p-2 rounded bg-gray-50" /></div>
+
+                          <div className="col-span-1 md:col-span-3 grid grid-cols-4 md:grid-cols-7 gap-2 items-end mt-2">
+                             <div><label className="block text-gray-600 font-medium mb-1">Vol 1</label><input type="text" name="vol1" value={formatRibuanInput(currentEdit.vol1)} onChange={(e) => handleEditChange({target: {name: 'vol1', value: parseRibuanInput(e.target.value)}})} className="w-full border p-2 rounded bg-gray-50" /></div>
+                             <div><label className="block text-gray-600 font-medium mb-1">Vol 2</label><input type="text" name="vol2" value={formatRibuanInput(currentEdit.vol2)} onChange={(e) => handleEditChange({target: {name: 'vol2', value: parseRibuanInput(e.target.value)}})} className="w-full border p-2 rounded bg-gray-50" /></div>
+                             <div><label className="block text-gray-600 font-medium mb-1">Vol 3</label><input type="text" name="vol3" value={formatRibuanInput(currentEdit.vol3)} onChange={(e) => handleEditChange({target: {name: 'vol3', value: parseRibuanInput(e.target.value)}})} className="w-full border p-2 rounded bg-gray-50" /></div>
+                             <div><label className="block text-gray-600 font-medium mb-1 text-blue-600">Satuan</label><input type="text" name="satuan" value={currentEdit.satuan} onChange={handleEditChange} className="w-full border border-blue-300 p-2 rounded bg-white" /></div>
+                             
+                             <div className="col-span-2 md:col-span-1"><label className="block text-gray-600 font-medium mb-1">Harga Satuan (Rp)</label><input type="text" name="hargaSatuan" value={formatRibuanInput(currentEdit.hargaSatuan)} onChange={(e) => handleEditChange({target: {name: 'hargaSatuan', value: parseRibuanInput(e.target.value)}})} className="w-full border p-2 rounded bg-gray-50" /></div>
+                             <div><label className="block text-gray-600 font-medium mb-1">Pajak (%)</label><input type="number" name="pajak" value={currentEdit.pajak} onChange={handleEditChange} className="w-full border p-2 rounded bg-gray-50" /></div>
+                             
+                             <div className="col-span-2"><label className="block text-gray-600 font-medium mb-1 text-yellow-600">Total Anggaran Auto (Rp)</label><input type="text" name="totalAnggaran" value={formatRibuanInput(currentEdit.totalAnggaran)} readOnly className="w-full border p-2 rounded bg-yellow-50 font-bold border-yellow-300" /></div>
+                          </div>
+
+                          <div className="col-span-1 md:col-span-3 border-b pb-2 mb-2 mt-4"><h3 className="font-bold text-blue-800">2. Pra-Pengadaan & Penyedia</h3></div>
+                          
+                          <div><label className="block text-gray-600 font-medium mb-1">PIC Pelaksana</label>
+                             <input type="text" list="dl-pic" name="pic" value={currentEdit.pic} onChange={handleEditChange} className="w-full border p-2 rounded focus:ring-2 focus:ring-blue-200" />
+                             <datalist id="dl-pic">{getDynamicOptions('pic').map(opt => <option key={opt} value={opt} />)}</datalist>
+                          </div>
+                          <div><label className="block text-gray-600 font-medium mb-1">Kewenangan</label>
+                              <select name="kewenangan" value={currentEdit.kewenangan || ""} onChange={handleEditChange} className="w-full border p-2 rounded focus:ring-2 focus:ring-blue-200"><option value="">- Pilih -</option>{kewenanganList.map(k => <option key={k} value={k}>{k}</option>)}</select>
+                          </div>
+                          <div><label className="block text-gray-600 font-medium mb-1">Petugas Lalin</label>
+                              <select name="petugasLalin" value={currentEdit.petugasLalin} onChange={handleEditChange} className="w-full border p-2 rounded focus:ring-2 focus:ring-blue-200"><option value="">- Pilih -</option>{petugasLalinList.map(p => <option key={p} value={p}>{p}</option>)}</select>
+                          </div>
+                          <div><label className="block text-gray-600 font-medium mb-1">Kategori Pengadaan</label>
+                              <select name="kategoriPengadaan" value={currentEdit.kategoriPengadaan} onChange={handleEditChange} className="w-full border p-2 rounded focus:ring-2 focus:ring-blue-200"><option value="">- Pilih -</option>{kategoriPengadaanList.map(p => <option key={p} value={p}>{p}</option>)}</select>
+                          </div>
+                          <div><label className="block text-gray-600 font-medium mb-1">Metode Pemilihan</label>
+                              <select name="metodePemilihan" value={currentEdit.metodePemilihan} onChange={handleEditChange} className="w-full border p-2 rounded focus:ring-2 focus:ring-blue-200"><option value="">- Pilih -</option>{metodePemilihanList.map(p => <option key={p} value={p}>{p}</option>)}</select>
+                          </div>
+                          <div><label className="block text-gray-600 font-medium mb-1">Kode RUP</label><input type="text" name="kodeRUP" value={currentEdit.kodeRUP} onChange={handleEditChange} className="w-full border p-2 rounded focus:ring-2 focus:ring-blue-200 border-blue-300"/></div>
+                          <div><label className="block text-gray-600 font-medium mb-1">MAK</label><input type="text" name="mak" value={currentEdit.mak} onChange={handleEditChange} className="w-full border p-2 rounded focus:ring-2 focus:ring-blue-200" /></div>
+                          
+                          <div className="col-span-1 md:col-span-2">
+                              <label className="block text-gray-600 font-medium mb-1">Nama Penyedia</label>
+                              <input type="text" name="penyedia" list="penyediaList" value={currentEdit.penyedia} onChange={handleEditChange} className="w-full border p-2 rounded focus:ring-2 focus:ring-blue-200 font-medium text-blue-900" />
+                          </div>
+                          
+                          <div><label className="block text-gray-600 font-medium mb-1">Nilai HPS (Rp)</label><input type="text" name="nilaiHPS" value={formatRibuanInput(currentEdit.nilaiHPS)} onChange={(e) => handleEditChange({target: {name: 'nilaiHPS', value: parseRibuanInput(e.target.value)}})} className="w-full border p-2 rounded focus:ring-2 focus:ring-blue-200" /></div>
+                          
+                          <div className="col-span-1 md:col-span-3 border-b pb-2 mb-2 mt-4"><h3 className="font-bold text-blue-800">3. Kontrak & Pelaksanaan</h3></div>
+                          
+                          <div><label className="block text-gray-600 font-medium mb-1">Nilai Kontrak (Rp)</label><input type="text" name="nilaiKontrak" value={formatRibuanInput(currentEdit.nilaiKontrak)} onChange={(e) => handleEditChange({target: {name: 'nilaiKontrak', value: parseRibuanInput(e.target.value)}})} className="w-full border p-2 rounded font-bold text-green-700 bg-green-50" /></div>
+                          <div><label className="block text-gray-600 font-medium mb-1">No SPPBJ</label><input type="text" name="noSPPBJ" value={currentEdit.noSPPBJ} onChange={handleEditChange} className="w-full border p-2 rounded focus:ring-2 focus:ring-blue-200" /></div>
+                          <div><label className="block text-gray-600 font-medium mb-1">Tanggal SPPBJ</label><input type="date" name="tglSPPBJ" value={currentEdit.tglSPPBJ ? currentEdit.tglSPPBJ.substring(0,10) : ""} onChange={handleEditChange} className="w-full border p-2 rounded focus:ring-2 focus:ring-blue-200" /></div>
+
+                          <div><label className="block text-gray-600 font-medium mb-1 text-blue-600">No SPK</label><input type="text" name="noSPK" value={currentEdit.noSPK} onChange={handleEditChange} className="w-full border p-2 rounded border-blue-300" /></div>
+                          <div><label className="block text-gray-600 font-medium mb-1 text-blue-600">Tanggal SPK</label><input type="date" name="tglSPK" value={currentEdit.tglSPK ? currentEdit.tglSPK.substring(0,10) : ""} onChange={handleEditChange} className="w-full border p-2 rounded border-blue-300" /></div>
+                          <div className="bg-gray-100 p-2 rounded">
+                               <label className="block text-gray-600 font-medium mb-1">Tanggal Mulai & Akhir Kontrak</label>
+                               <div className="flex gap-2">
+                                  <input type="date" name="tglMulaiKontrak" value={currentEdit.tglMulaiKontrak ? currentEdit.tglMulaiKontrak.substring(0,10) : ""} onChange={handleEditChange} className="w-full border p-1 rounded text-sm" title="Mulai" />
+                                  <input type="date" name="tglAkhirKontrak" value={currentEdit.tglAkhirKontrak ? currentEdit.tglAkhirKontrak.substring(0,10) : ""} onChange={handleEditChange} className="w-full border p-1 rounded text-sm" title="Akhir" />
+                               </div>
+                          </div>
+
+                          <div><label className="block text-gray-600 font-medium mb-1 text-blue-600">No SPMK</label><input type="text" name="noSPMK" value={currentEdit.noSPMK} onChange={handleEditChange} className="w-full border p-2 rounded border-blue-300" /></div>
+                          <div><label className="block text-gray-600 font-medium mb-1 text-blue-600">Tanggal SPMK</label><input type="date" name="tglSPMK" value={currentEdit.tglSPMK ? currentEdit.tglSPMK.substring(0,10) : ""} onChange={handleEditChange} className="w-full border p-2 rounded border-blue-300" /></div>
+                          <div className="hidden md:block"></div>
+
+                          <div><label className="block text-gray-600 font-medium mb-1 text-blue-600">No BAST</label><input type="text" name="noBAST" value={currentEdit.noBAST} onChange={handleEditChange} className="w-full border p-2 rounded border-blue-300" /></div>
+                          <div><label className="block text-gray-600 font-medium mb-1 text-blue-600">Tanggal BAST</label><input type="date" name="tglBAST" value={currentEdit.tglBAST ? currentEdit.tglBAST.substring(0,10) : ""} onChange={handleEditChange} className="w-full border p-2 rounded border-blue-300" /></div>
+                          <div className="hidden md:block"></div> 
+
+                          <div><label className="block text-gray-600 font-medium mb-1 text-blue-600">No SPP</label><input type="text" name="noSPP" value={currentEdit.noSPP} onChange={handleEditChange} className="w-full border p-2 rounded border-blue-300" /></div>
+                          <div><label className="block text-gray-600 font-medium mb-1 text-blue-600">Tanggal SPP</label><input type="date" name="tglSPP" value={currentEdit.tglSPP ? currentEdit.tglSPP.substring(0,10) : ""} onChange={handleEditChange} className="w-full border p-2 rounded border-blue-300" /></div>
+                          <div className="hidden md:block"></div>
+
+                          <div><label className="block text-gray-600 font-medium mb-1 text-green-600">Nomor BAPP</label><input type="text" name="noBAPP" value={currentEdit.noBAPP} onChange={handleEditChange} className="w-full border p-2 rounded border-green-400 bg-green-50" /></div>
+                          <div><label className="block text-gray-600 font-medium mb-1 text-green-600">Tanggal BAPP</label><input type="date" name="tglBAPP" value={currentEdit.tglBAPP ? currentEdit.tglBAPP.substring(0,10) : ""} onChange={handleEditChange} className="w-full border p-2 rounded border-green-400 bg-green-50" /></div>
+
+                      </div>
+                    </div>
+
+                    <div className="p-4 border-t bg-gray-50 rounded-b-xl flex justify-end gap-3">
+                        <button onClick={closeEditModal} disabled={isSaving} className="px-5 py-2 rounded-lg text-gray-600 hover:bg-gray-200 font-medium transition">Batal</button>
+                        <button onClick={saveEditModal} disabled={isSaving} className="px-5 py-2 bg-blue-700 hover:bg-blue-800 text-white rounded-lg font-medium shadow-md transition inline-flex items-center gap-2">
+                           {isSaving ? <span className="loader border-t-white w-4 h-4 mr-2"></span> : <IconSave/>} {isSaving ? "Menyimpan..." : "Simpan Database"}
+                        </button>
+                    </div>
+
+                  </div>
+                </div>
+              )}
+
+              {/* MODAL UPDATE PENYEDIA & FILE UPLOAD */}
+              {isPenyediaModalOpen && currentPenyedia && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-60 backdrop-blur-sm p-4">
+                  <div className="bg-white rounded-xl shadow-2xl w-full max-w-4xl max-h-[95vh] flex flex-col">
+                    
+                    <div className="p-5 border-b bg-gray-50 rounded-t-xl flex justify-between items-center sticky top-0 z-10">
+                      <div><h2 className="text-xl font-bold text-gray-800">Formulir Update Legalitas Penyedia</h2></div>
+                      <button onClick={closePenyediaModal} className="text-gray-400 hover:text-red-500 hover:bg-red-50 p-2 rounded-full"><IconX /></button>
+                    </div>
+
+                    <div className="p-6 overflow-y-auto bg-white flex-1">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-5 text-sm">
+                          <div className="col-span-1 md:col-span-2 border-b pb-2 mb-2"><h3 className="font-bold text-blue-800">1. Identitas Penyedia & KBLI</h3></div>
+                          
+                          <div><label className="block text-gray-600 font-medium mb-1">Nama Penyedia / Perusahaan</label><input type="text" name="nama" value={currentPenyedia.nama} onChange={handlePenyediaChange} className="w-full border p-2 rounded bg-gray-50 font-bold text-blue-900" /></div>
+                          <div><label className="block text-gray-600 font-medium mb-1">NIB Penyedia</label><input type="text" name="nib" value={currentPenyedia.nib} onChange={handlePenyediaChange} className="w-full border p-2 rounded bg-gray-50" /></div>
+                          
+                          <div className="col-span-1 md:col-span-2">
+                              <label className="block text-gray-600 font-medium mb-1">Kode KBLI</label>
+                              <textarea name="kbli" value={currentPenyedia.kbli} onChange={handlePenyediaChange} rows="2" className="w-full border p-2 rounded bg-gray-50 mb-1" />
+                              <div className="flex flex-wrap gap-1.5 mt-1">
+                                  {optKBLI.map((opt, idx) => (<button key={idx} type="button" onClick={() => appendPenyediaTags('kbli', opt)} className="text-[10px] bg-blue-50 text-blue-700 px-2 py-1 rounded border border-blue-200">+ {opt.split(" - ")[0]}</button>))}
+                              </div>
+                          </div>
+
+                          <div>
+                              <label className="block text-gray-600 font-medium mb-1">Status KBLI</label>
+                              <select name="statusKbli" value={currentPenyedia.statusKbli} onChange={handlePenyediaChange} className="w-full border p-2 rounded focus:ring-2 focus:ring-blue-200">
+                                  <option value="">- Pilih Status -</option><option value="Terverifikasi">Terverifikasi</option><option value="Belum Terverifikasi">Belum Terverifikasi</option>
+                              </select>
+                          </div>
+                          <div className="hidden md:block"></div>
+
+                          <div className="col-span-1 md:col-span-2 border-b pb-2 mb-2 mt-4"><h3 className="font-bold text-blue-800">2. TD-BUPPJ & Sertifikat Badan Usaha (SBU)</h3></div>
+                          
+                          <div className="col-span-1 md:col-span-2">
+                              <label className="block text-gray-600 font-medium mb-1">TD-BUPPJ</label>
+                              <textarea name="tdBuppj" value={currentPenyedia.tdBuppj} onChange={handlePenyediaChange} rows="3" className="w-full border p-2 rounded bg-gray-50 mb-1" />
+                              <div className="flex flex-wrap gap-1.5 mt-1 max-h-24 overflow-y-auto p-1 border rounded bg-gray-50">
+                                  {optTDBUPPJ.map((opt, idx) => (<button key={idx} type="button" onClick={() => appendPenyediaTags('tdBuppj', opt)} className="text-[10px] bg-green-50 text-green-700 px-2 py-1 rounded border border-green-200 text-left">+ {opt.replace("TD-BUPPJ ", "")}</button>))}
+                              </div>
+                          </div>
+                          <div><label className="block text-gray-600 font-medium mb-1 text-red-600">Tgl Expired TD-BUPPJ</label><input type="date" name="expTdBuppj" value={currentPenyedia.expTdBuppj ? currentPenyedia.expTdBuppj.substring(0,10) : ""} onChange={handlePenyediaChange} className="w-full border p-2 rounded border-red-200" /></div>
+                          <div className="hidden md:block"></div>
+
+                          <div className="col-span-1 md:col-span-2 mt-2">
+                              <label className="block text-gray-600 font-medium mb-1">Sertifikat Badan Usaha / SBU</label>
+                              <textarea name="sbu" value={currentPenyedia.sbu} onChange={handlePenyediaChange} rows="2" className="w-full border p-2 rounded bg-gray-50 mb-1" />
+                              <div className="flex flex-wrap gap-1.5 mt-1">
+                                  {optSBU.map((opt, idx) => (<button key={idx} type="button" onClick={() => appendPenyediaTags('sbu', opt)} className="text-[10px] bg-purple-50 text-purple-700 px-2 py-1 rounded border border-purple-200">+ {opt}</button>))}
+                              </div>
+                          </div>
+                          <div><label className="block text-gray-600 font-medium mb-1 text-red-600">Tgl Expired SBU</label><input type="date" name="expSbu" value={currentPenyedia.expSbu ? currentPenyedia.expSbu.substring(0,10) : ""} onChange={handlePenyediaChange} className="w-full border p-2 rounded border-red-200" /></div>
+                          
+                          <div className="col-span-1 md:col-span-2 border-b pb-2 mb-2 mt-4"><h3 className="font-bold text-blue-800">3. Dokumen Data Dukung (Upload ke GDrive)</h3></div>
+                          <div className="col-span-1 md:col-span-2">
+                              <label className="block text-gray-600 font-medium mb-1">Upload Dokumen Legalitas Baru</label>
+                              <div className="relative flex items-center">
+                                  <div className="absolute left-3 text-gray-400 pointer-events-none"><IconUpload /></div>
+                                  <input type="file" onChange={handleFileChange} accept=".pdf,.jpg,.jpeg,.png" className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-semibold file:bg-blue-100 file:text-blue-700 hover:file:bg-blue-200 border p-2 pl-10 rounded focus:ring-2 focus:ring-blue-200 bg-gray-50 cursor-pointer" />
+                              </div>
+                              <p className="text-xs text-gray-400 mt-1.5 font-medium">* Format: PDF, JPG, PNG (Maksimal disarankan &lt; 3MB). File akan masuk ke Google Drive.</p>
+                              {currentPenyedia.urlDokumen && !fileUpload && (
+                                  <p className="text-xs text-green-600 font-medium mt-2 flex items-center gap-1"><IconExternalLink/> <a href={currentPenyedia.urlDokumen} target="_blank">File saat ini sudah ada (Klik untuk lihat)</a></p>
+                              )}
+                          </div>
+                      </div>
+                    </div>
+
+                    <div className="p-4 border-t bg-gray-50 rounded-b-xl flex justify-end gap-3">
+                        <button onClick={closePenyediaModal} disabled={isSaving} className="px-5 py-2 rounded-lg text-gray-600 hover:bg-gray-200 font-medium transition">Batal</button>
+                        <button onClick={savePenyediaModal} disabled={isSaving} className="px-5 py-2 bg-blue-700 hover:bg-blue-800 text-white rounded-lg font-medium shadow-md transition inline-flex items-center gap-2">
+                           {isSaving ? <span className="loader border-t-white w-4 h-4 mr-2"></span> : <IconSave/>} {isSaving ? "Menyimpan & Upload..." : "Simpan Penyedia"}
+                        </button>
+                    </div>
+
+                  </div>
+                </div>
+              )}
+
+              {/* MODAL KONFIRMASI HAPUS PAKET */}
+              {isDeleteModalOpen && itemToDelete && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-60 backdrop-blur-sm p-4">
+                  <div className="bg-white rounded-xl shadow-2xl w-full max-w-md flex flex-col overflow-hidden">
+                    <div className="p-5 border-b bg-red-50 flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-full bg-red-200 text-red-600 flex items-center justify-center"><IconTrash /></div>
+                        <h2 className="text-lg font-bold text-red-800">Konfirmasi Hapus Data</h2>
+                    </div>
+                    <div className="p-6 bg-white">
+                        <p className="text-gray-700 mb-2">Apakah Anda yakin ingin menghapus paket pekerjaan berikut?</p>
+                        <div className="bg-gray-50 p-3 rounded border border-gray-200 mb-4">
+                            <p className="font-bold text-gray-800">{itemToDelete.namaBelanja}</p>
+                            <p className="text-xs text-gray-500">Nilai Pagu: Rp {getCleanNumber(itemToDelete.totalAnggaran).toLocaleString('id-ID')}</p>
+                        </div>
+                        <p className="text-xs text-red-500 font-medium">Tindakan ini tidak dapat dibatalkan. Data akan dihapus secara permanen dari database.</p>
+                    </div>
+                    <div className="p-4 border-t bg-gray-50 flex justify-end gap-3">
+                        <button onClick={() => {setIsDeleteModalOpen(false); setItemToDelete(null);}} disabled={isSaving} className="px-4 py-2 rounded-lg text-gray-600 hover:bg-gray-200 font-medium transition">Batal</button>
+                        <button onClick={executeDeletePaket} disabled={isSaving} className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg font-medium shadow-md transition inline-flex items-center gap-2">
+                           {isSaving ? <span className="loader border-t-white w-4 h-4 mr-1"></span> : <IconTrash/>} {isSaving ? "Menghapus..." : "Ya, Hapus Data"}
+                        </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* MODAL KONFIRMASI HAPUS PENYEDIA */}
+              {isDeletePenyediaModalOpen && penyediaToDelete && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-60 backdrop-blur-sm p-4">
+                  <div className="bg-white rounded-xl shadow-2xl w-full max-w-md flex flex-col overflow-hidden">
+                    <div className="p-5 border-b bg-red-50 flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-full bg-red-200 text-red-600 flex items-center justify-center"><IconTrash /></div>
+                        <h2 className="text-lg font-bold text-red-800">Konfirmasi Hapus Data</h2>
+                    </div>
+                    <div className="p-6 bg-white">
+                        <p className="text-gray-700 mb-2">Apakah Anda yakin ingin menghapus data penyedia berikut?</p>
+                        <div className="bg-gray-50 p-3 rounded border border-gray-200 mb-4">
+                            <p className="font-bold text-gray-800">{penyediaToDelete.nama}</p>
+                            <p className="text-xs text-gray-500">NIB: {penyediaToDelete.nib || '-'}</p>
+                        </div>
+                        <p className="text-xs text-red-500 font-medium">Tindakan ini tidak dapat dibatalkan. Data akan dihapus secara permanen dari database.</p>
+                    </div>
+                    <div className="p-4 border-t bg-gray-50 flex justify-end gap-3">
+                        <button onClick={() => {setIsDeletePenyediaModalOpen(false); setPenyediaToDelete(null);}} disabled={isSaving} className="px-4 py-2 rounded-lg text-gray-600 hover:bg-gray-200 font-medium transition">Batal</button>
+                        <button onClick={executeDeletePenyedia} disabled={isSaving} className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg font-medium shadow-md transition inline-flex items-center gap-2">
+                           {isSaving ? <span className="loader border-t-white w-4 h-4 mr-1"></span> : <IconTrash/>} {isSaving ? "Menghapus..." : "Ya, Hapus Data"}
+                        </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+            </div>
+          );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<AplikasiLalin />);
+    </script>
+</body>
+</html>
